@@ -1,0 +1,6 @@
+{
+  "name": "Fresh Sabji",
+  "description": "Mobile-first vegetable grocery shopping app for Wardha, Maharashtra with bilingual English/Hindi UI, WhatsApp ordering, and Firebase Firestore admin dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,207 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'vaishalikumre60@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isBootstrappedAdmin() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidVegetable(data) {
+      return data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 80 &&
+             data.nameHi is string && data.nameHi.size() >= 1 && data.nameHi.size() <= 80 &&
+             data.searchKeywords is string && data.searchKeywords.size() <= 200 &&
+             data.category in ['ROOTS', 'LEAFY', 'DAILY_GOURDS', 'SALAD_PODS'] &&
+             data.pricePerKg is int && data.pricePerKg >= 1 && data.pricePerKg <= 10000 &&
+             data.inStock is bool &&
+             data.prepAvailable is bool &&
+             data.imageKey is string && data.imageKey.size() >= 1 && data.imageKey.size() <= 50 &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+             data.catalogActive is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOrder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80 &&
+             data.phoneNumber is string && data.phoneNumber.size() >= 10 && data.phoneNumber.size() <= 15 &&
+             data.deliveryAddress is string && data.deliveryAddress.size() >= 5 && data.deliveryAddress.size() <= 300 &&
+             data.deliveryCity is string && data.deliveryCity.size() >= 2 && data.deliveryCity.size() <= 80 &&
+             data.items is list && data.items.size() >= 1 && data.items.size() <= 50 &&
+             data.items[0] is map &&
+             data.subtotal is int && data.subtotal >= 1 && data.subtotal <= 500000 &&
+             data.deliveryCharge is int && data.deliveryCharge == 50 &&
+             data.totalAmount is int && data.totalAmount == data.subtotal + data.deliveryCharge &&
+             data.status in ['PENDING', 'CONFIRMED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'] &&
+             data.whatsappSent is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAddress(data) {
+      return data.label is string && data.label.size() >= 1 && data.label.size() <= 30 &&
+             data.recipientName is string && data.recipientName.size() >= 2 && data.recipientName.size() <= 80 &&
+             data.phoneNumber is string && data.phoneNumber.size() >= 10 && data.phoneNumber.size() <= 15 &&
+             data.streetAddress is string && data.streetAddress.size() >= 5 && data.streetAddress.size() <= 240 &&
+             data.landmark is string && data.landmark.size() <= 120 &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+             data.pincode is string && data.pincode.size() >= 6 && data.pincode.size() <= 10 &&
+             data.defaultAddress is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAdmin(data) {
+      return data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.role == 'ADMIN' &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /vegetables/{vegId} {
+      allow get: if isSignedIn() && isValidId(vegId) && existing().catalogActive == true;
+      allow list: if isSignedIn() && existing().catalogActive == true;
+
+      allow create: if isSignedIn() &&
+                       isValidId(vegId) &&
+                       incoming().keys().hasAll([
+                         'nameEn', 'nameHi', 'searchKeywords', 'category', 'pricePerKg',
+                         'inStock', 'prepAvailable', 'imageKey', 'sortOrder', 'catalogActive',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'nameEn', 'nameHi', 'searchKeywords', 'category', 'pricePerKg',
+                         'inStock', 'prepAvailable', 'imageKey', 'sortOrder', 'catalogActive',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidVegetable(incoming()) &&
+                       isAdmin();
+
+      allow update: if isSignedIn() &&
+                       isValidId(vegId) &&
+                       isValidVegetable(incoming()) &&
+                       isAdmin() &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'nameEn', 'nameHi', 'searchKeywords', 'category', 'pricePerKg',
+                         'inStock', 'prepAvailable', 'imageKey', 'sortOrder', 'catalogActive',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(vegId) && isAdmin();
+    }
+
+    match /orders/{orderId} {
+      allow get: if isSignedIn() &&
+                    isValidId(orderId) &&
+                    (existing().userId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+                     (existing().userId == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll([
+                         'userId', 'customerName', 'phoneNumber', 'deliveryAddress',
+                         'deliveryCity', 'items', 'subtotal', 'deliveryCharge',
+                         'totalAmount', 'status', 'whatsappSent', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'customerName', 'phoneNumber', 'deliveryAddress',
+                         'deliveryCity', 'items', 'subtotal', 'deliveryCharge',
+                         'totalAmount', 'status', 'whatsappSent', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidOrder(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       isValidOrder(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'whatsappSent', 'updatedAt'])) ||
+                         (existing().userId == request.auth.uid &&
+                          existing().status == 'PENDING' &&
+                          incoming().status == 'CANCELLED' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+                         (existing().userId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['whatsappSent', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(orderId) && isAdmin();
+    }
+
+    match /users/{userId}/addresses/{addressId} {
+      allow get: if isSignedIn() && isValidId(userId) && isValidId(addressId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidId(addressId) &&
+                       request.auth.uid == userId &&
+                       incoming().keys().hasAll([
+                         'label', 'recipientName', 'phoneNumber', 'streetAddress',
+                         'landmark', 'city', 'pincode', 'defaultAddress', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'label', 'recipientName', 'phoneNumber', 'streetAddress',
+                         'landmark', 'city', 'pincode', 'defaultAddress', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidAddress(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidId(addressId) &&
+                       isValidAddress(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'label', 'recipientName', 'phoneNumber', 'streetAddress',
+                         'landmark', 'city', 'pincode', 'defaultAddress', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && isValidId(addressId) && request.auth.uid == userId;
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create, update, delete: if isSignedIn() &&
+                                       isValidId(adminUid) &&
+                                       isAdmin() &&
+                                       incoming().keys().hasAll(['email', 'role', 'createdAt']) &&
+                                       incoming().keys().hasOnly(['email', 'role', 'createdAt']) &&
+                                       isValidAdmin(incoming());
+    }
+  }
+}

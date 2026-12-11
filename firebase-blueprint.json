@@ -1,0 +1,130 @@
+{
+  "entities": {
+    "Vegetable": {
+      "title": "Vegetable",
+      "description": "A fresh vegetable item sold by weight in Fresh Sabji.",
+      "type": "object",
+      "properties": {
+        "nameEn": { "type": "string", "description": "English vegetable name" },
+        "nameHi": { "type": "string", "description": "Hindi vegetable name" },
+        "searchKeywords": { "type": "string", "description": "Comma/space separated search terms in English, Hindi, and Hinglish" },
+        "category": { "type": "string", "enum": ["ROOTS", "LEAFY", "DAILY_GOURDS", "SALAD_PODS"], "description": "Daily-use vegetable category" },
+        "pricePerKg": { "type": "integer", "description": "Daily price per 1 kg in INR" },
+        "inStock": { "type": "boolean", "description": "Whether the vegetable is currently available in stock" },
+        "prepAvailable": { "type": "boolean", "description": "Whether Cleaned & Cut option is available" },
+        "imageKey": { "type": "string", "description": "Identifier for vegetable illustration asset" },
+        "sortOrder": { "type": "integer", "description": "Display ordering index" },
+        "catalogActive": { "type": "boolean", "description": "Whether item is active in the store catalog" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "nameEn",
+        "nameHi",
+        "searchKeywords",
+        "category",
+        "pricePerKg",
+        "inStock",
+        "prepAvailable",
+        "imageKey",
+        "sortOrder",
+        "catalogActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomerOrder": {
+      "title": "CustomerOrder",
+      "description": "A customer grocery order placed for delivery in Wardha, Maharashtra.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the ordering customer" },
+        "customerName": { "type": "string", "description": "Recipient full name" },
+        "phoneNumber": { "type": "string", "description": "Customer contact mobile number" },
+        "deliveryAddress": { "type": "string", "description": "Full delivery street address and landmark" },
+        "deliveryCity": { "type": "string", "description": "Delivery city and state" },
+        "items": { "type": "array", "description": "Ordered vegetable items with weight and preparation selection" },
+        "subtotal": { "type": "integer", "description": "Sum of item line totals in INR" },
+        "deliveryCharge": { "type": "integer", "description": "Flat ₹50 delivery fee in INR" },
+        "totalAmount": { "type": "integer", "description": "Subtotal plus ₹50 delivery fee in INR" },
+        "status": { "type": "string", "enum": ["PENDING", "CONFIRMED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"], "description": "Order fulfillment status" },
+        "whatsappSent": { "type": "boolean", "description": "Whether customer opened WhatsApp to send order summary" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId",
+        "customerName",
+        "phoneNumber",
+        "deliveryAddress",
+        "deliveryCity",
+        "items",
+        "subtotal",
+        "deliveryCharge",
+        "totalAmount",
+        "status",
+        "whatsappSent",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedAddress": {
+      "title": "SavedAddress",
+      "description": "A saved customer delivery address and phone number for quick checkout.",
+      "type": "object",
+      "properties": {
+        "label": { "type": "string", "description": "Address label such as Home, Work, or Other" },
+        "recipientName": { "type": "string", "description": "Recipient name" },
+        "phoneNumber": { "type": "string", "description": "10-digit Indian mobile number" },
+        "streetAddress": { "type": "string", "description": "House/Flat/Road address in Wardha" },
+        "landmark": { "type": "string", "description": "Nearby Wardha landmark" },
+        "city": { "type": "string", "description": "City and state" },
+        "pincode": { "type": "string", "description": "6-digit postal PIN code" },
+        "defaultAddress": { "type": "boolean", "description": "Whether this is the default checkout address" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "label",
+        "recipientName",
+        "phoneNumber",
+        "streetAddress",
+        "landmark",
+        "city",
+        "pincode",
+        "defaultAddress",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized Fresh Sabji store administrator record.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "description": "Admin email address" },
+        "role": { "type": "string", "enum": ["ADMIN"], "description": "Admin role identifier" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/vegetables/{vegId}": {
+      "schema": { "$ref": "#/entities/Vegetable" },
+      "description": "Live Fresh Sabji vegetable catalog with daily prices and stock status"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/CustomerOrder" },
+      "description": "Customer vegetable orders with delivery details and fulfillment status"
+    },
+    "/users/{userId}/addresses/{addressId}": {
+      "schema": { "$ref": "#/entities/SavedAddress" },
+      "description": "Per-user saved Wardha delivery addresses and phone numbers"
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Store admin allowlist documents"
+    }
+  }
+}
